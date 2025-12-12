@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Neon Cyberpunk Snake</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap');
+
+        :root {
+            --bg-color: #050505;
+            --grid-line: #1a1a1a;
+            --neon-green: #39ff14;
+            --neon-blue: #00ffff;
+            --neon-red: #ff0055;
+            --text-color: #e0e0e0;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Orbitron', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        /* Cyberpunk Grid Background */
+        body::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(var(--grid-line) 1px, transparent 1px),
+                linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+            background-size: 40px 40px;
+            z-index: -1;
+            opacity: 0.5;
+        }
+
+        #ui-container {
+            width: 100%;
+            max-width: 600px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+            box-sizing: border-box;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-shadow: 0 0 10px var(--neon-blue);
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            margin: 0;
+            color: var(--neon-blue);
+            text-align: center;
+            flex-grow: 1;
+        }
+
+        .score-box {
+            font-size: 1rem;
+            color: #fff;
+            min-width: 80px;
+        }
+        
+        #score-val { color: var(--neon-green); }
+        #high-score-val { color: var(--neon-red); }
+
+        #game-container {
+            position: relative;
+            padding: 4px;
+            border: 2px solid var(--neon-blue);
+            box-shadow: 0 0 20px var(--neon-blue), inset 0 0 20px var(--neon-blue);
+            background: rgba(0, 0, 0, 0.8);
+            border-radius: 4px;
+        }
+
+        canvas {
+            display: block;
+            background-color: #000;
+        }
+
+        /* Overlay for Game Over / Start */
+        #overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            background: rgba(0, 0, 0, 0.95);
+            padding: 30px;
+            border: 1px solid var(--neon-green);
+            box-shadow: 0 0 30px var(--neon-green);
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            min-width: 280px;
+            border-radius: 8px;
+        }
+
+        #overlay h2 {
+            margin: 0;
+            font-size: 1.8rem;
+            color: var(--neon-green);
+            text-shadow: 0 0 10px var(--neon-green);
+        }
+
+        #overlay p {
+            margin: 0;
+            font-size: 0.8rem;
+            color: #ccc;
+            letter-spacing: 1px;
+        }
+
+        #difficulty-container {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .diff-btn {
+            background: transparent;
+            border: 2px solid #fff;
+            padding: 12px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            font-weight: bold;
+            color: #fff;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Specific Button Styles */
+        .diff-btn.easy {
+            border-color: var(--neon-green);
+            color: var(--neon-green);
+            box-shadow: 0 0 5px var(--neon-green);
+        }
+        .diff-btn.easy:hover {
+            background: var(--neon-green);
+            color: #000;
+            box-shadow: 0 0 20px var(--neon-green);
+        }
+
+        .diff-btn.medium {
+            border-color: var(--neon-blue);
+            color: var(--neon-blue);
+            box-shadow: 0 0 5px var(--neon-blue);
+        }
+        .diff-btn.medium:hover {
+            background: var(--neon-blue);
+            color: #000;
+            box-shadow: 0 0 20px var(--neon-blue);
+        }
+
+        .diff-btn.hard {
+            border-color: var(--neon-red);
+            color: var(--neon-red);
+            box-shadow: 0 0 5px var(--neon-red);
+        }
+        .diff-btn.hard:hover {
+            background: var(--neon-red);
+            color: #000;
+            box-shadow: 0 0 20px var(--neon-red);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        #mobile-controls {
+            margin-top: 10px;
+            font-size: 0.8rem;
+            color: #666;
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            #mobile-controls { display: block; }
+            h1 { font-size: 1.2rem; }
+            .score-box { font-size: 0.8rem; min-width: 60px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui-container">
+        <div class="score-box">SCORE <br><span id="score-val">0</span></div>
+        <h1>NEON SNAKE</h1>
+        <div class="score-box" style="text-align: right;">HIGH <br><span id="high-score-val">0</span></div>
+    </div>
+
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div id="overlay">
+            <h2 id="overlay-title">SYSTEM READY</h2>
+            <p id="overlay-msg">SELECT DIFFICULTY TO INITIALIZE</p>
+            
+            <div id="difficulty-container">
+                <button class="diff-btn easy" onclick="startGame(150)">EASY</button>
+                <button class="diff-btn medium" onclick="startGame(100)">MEDIUM</button>
+                <button class="diff-btn hard" onclick="startGame(60)">HARD</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="mobile-controls">SWIPE TO CHANGE DIRECTION</div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score-val');
+        const highScoreElement = document.getElementById('high-score-val');
+        const overlay = document.getElementById('overlay');
+        const overlayTitle = document.getElementById('overlay-title');
+        const overlayMsg = document.getElementById('overlay-msg');
+
+        // Game Configuration
+        const GRID_SIZE = 20;
+        let TILE_COUNT_X = 20;
+        let TILE_COUNT_Y = 20;
+        let gameSpeed = 100; // Default, will be overwritten
+
+        // Game State
+        let snake = [];
+        let food = { x: 0, y: 0 };
+        let dx = 0;
+        let dy = 0;
+        let nextDx = 0;
+        let nextDy = 0;
+        let score = 0;
+        let highScore = 0;
+        let isGameRunning = false;
+        let lastTime = 0;
+
+        // Load High Score
+        try {
+            const savedScore = localStorage.getItem('neonSnakeHighScore');
+            if (savedScore) {
+                highScore = parseInt(savedScore, 10);
+            }
+        } catch (e) {
+            console.warn("Local storage not accessible");
+        }
+        highScoreElement.innerText = highScore;
+
+        // Colors
+        const COLOR_SNAKE = '#39ff14';
+        const COLOR_FOOD = '#ff00ff';
+        const COLOR_BG = '#000000';
+
+        function resizeCanvas() {
+            // Calculate available space
+            const maxWidth = window.innerWidth - 40;
+            const maxHeight = window.innerHeight - 150; 
+
+            // Calculate grid dimensions
+            const cols = Math.floor(maxWidth / GRID_SIZE);
+            const rows = Math.floor(maxHeight / GRID_SIZE);
+
+            TILE_COUNT_X = cols > 10 ? cols : 10;
+            TILE_COUNT_Y = rows > 10 ? rows : 10;
+
+            canvas.width = TILE_COUNT_X * GRID_SIZE;
+            canvas.height = TILE_COUNT_Y * GRID_SIZE;
+
+            if (!isGameRunning) {
+                draw();
+            }
+        }
+
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            if(!isGameRunning && score === 0) {
+                 resetGame();
+            }
+        });
+        
+        // Initial sizing
+        resizeCanvas();
+
+        function resetGame() {
+            const midX = Math.floor(TILE_COUNT_X / 2);
+            const midY = Math.floor(TILE_COUNT_Y / 2);
+            
+            snake = [
+                { x: midX, y: midY },
+                { x: midX - 1, y: midY },
+                { x: midX - 2, y: midY }
+            ];
+            
+            dx = 1;
+            dy = 0;
+            nextDx = 1;
+            nextDy = 0;
+            score = 0;
+            scoreElement.innerText = score;
+            placeFood();
+        }
+
+        function placeFood() {
+            let validPosition = false;
+            while (!validPosition) {
+                food.x = Math.floor(Math.random() * TILE_COUNT_X);
+                food.y = Math.floor(Math.random() * TILE_COUNT_Y);
+
+                validPosition = true;
+                // Don't place food on snake body
+                for (let part of snake) {
+                    if (part.x === food.x && part.y === food.y) {
+                        validPosition = false;
+                        break;
+                    }
+                }
+            }
+        }
+
+        function update() {
+            dx = nextDx;
+            dy = nextDy;
+
+            const head = { x: snake[0].x + dx, y: snake[0].y + dy };
+
+            // Wall Collision
+            if (head.x < 0 || head.x >= TILE_COUNT_X || head.y < 0 || head.y >= TILE_COUNT_Y) {
+                gameOver();
+                return;
+            }
+
+            // Self Collision
+            for (let part of snake) {
+                if (head.x === part.x && head.y === part.y) {
+                    gameOver();
+                    return;
+                }
+            }
+
+            snake.unshift(head);
+
+            // Eat Food
+            if (head.x === food.x && head.y === food.y) {
+                score += 10;
+                scoreElement.innerText = score;
+                placeFood();
+            } else {
+                snake.pop();
+            }
+        }
+
+        function draw() {
+            ctx.fillStyle = COLOR_BG;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw Grid
+            ctx.strokeStyle = '#111';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= TILE_COUNT_X; i++) {
+                ctx.beginPath();
+                ctx.moveTo(i * GRID_SIZE, 0);
+                ctx.lineTo(i * GRID_SIZE, canvas.height);
+                ctx.stroke();
+            }
+            for (let i = 0; i <= TILE_COUNT_Y; i++) {
+                ctx.beginPath();
+                ctx.moveTo(0, i * GRID_SIZE);
+                ctx.lineTo(canvas.width, i * GRID_SIZE);
+                ctx.stroke();
+            }
+
+            // Draw Food
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = COLOR_FOOD;
+            ctx.fillStyle = COLOR_FOOD;
+            const foodCx = food.x * GRID_SIZE + GRID_SIZE/2;
+            const foodCy = food.y * GRID_SIZE + GRID_SIZE/2;
+            ctx.beginPath();
+            ctx.arc(foodCx, foodCy, GRID_SIZE/2 - 2, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Draw Snake
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = COLOR_SNAKE;
+            
+            snake.forEach((part, index) => {
+                if (index === 0) {
+                    ctx.fillStyle = '#ccffcc';
+                    ctx.shadowBlur = 20;
+                } else {
+                    ctx.fillStyle = COLOR_SNAKE;
+                    ctx.shadowBlur = 10;
+                }
+                
+                ctx.fillRect(
+                    part.x * GRID_SIZE + 1, 
+                    part.y * GRID_SIZE + 1, 
+                    GRID_SIZE - 2, 
+                    GRID_SIZE - 2
+                );
+            });
+
+            ctx.shadowBlur = 0;
+        }
+
+        function gameStep(timestamp) {
+            if (!isGameRunning) return;
+
+            if (timestamp - lastTime >= gameSpeed) {
+                update();
+                draw();
+                lastTime = timestamp;
+            }
+
+            if (isGameRunning) {
+                requestAnimationFrame(gameStep);
+            }
+        }
+
+        // Start function called by difficulty buttons
+        window.startGame = function(speed) {
+            gameSpeed = speed;
+            resetGame();
+            isGameRunning = true;
+            overlay.classList.add('hidden');
+            lastTime = performance.now();
+            requestAnimationFrame(gameStep);
+        }
+
+        function gameOver() {
+            isGameRunning = false;
+            
+            // Check High Score
+            if (score > highScore) {
+                highScore = score;
+                highScoreElement.innerText = highScore;
+                try {
+                    localStorage.setItem('neonSnakeHighScore', highScore);
+                } catch(e) {}
+                overlayTitle.innerText = "NEW HIGH SCORE!";
+                overlayTitle.style.color = "#ff00ff"; // Pink for high score
+            } else {
+                overlayTitle.innerText = "CRITICAL FAILURE";
+                overlayTitle.style.color = "#39ff14"; // Green reset
+            }
+
+            overlayMsg.innerText = `FINAL SCORE: ${score} // RETRY?`;
+            overlay.classList.remove('hidden');
+        }
+
+        // Input Handling
+        document.addEventListener('keydown', (e) => {
+            if (!isGameRunning) return;
+
+            switch(e.key) {
+                case 'ArrowUp':
+                    if (dy === 0) { nextDx = 0; nextDy = -1; }
+                    break;
+                case 'ArrowDown':
+                    if (dy === 0) { nextDx = 0; nextDy = 1; }
+                    break;
+                case 'ArrowLeft':
+                    if (dx === 0) { nextDx = -1; nextDy = 0; }
+                    break;
+                case 'ArrowRight':
+                    if (dx === 0) { nextDx = 1; nextDy = 0; }
+                    break;
+            }
+        });
+
+        // Touch / Swipe Controls
+        let touchStartX = 0;
+        let touchStartY = 0;
+
+        document.addEventListener('touchstart', (e) => {
+            touchStartX = e.changedTouches[0].screenX;
+            touchStartY = e.changedTouches[0].screenY;
+        }, {passive: false});
+
+        document.addEventListener('touchmove', (e) => {
+            if(isGameRunning) e.preventDefault(); 
+        }, {passive: false});
+
+        document.addEventListener('touchend', (e) => {
+            if (!isGameRunning) return;
+
+            const touchEndX = e.changedTouches[0].screenX;
+            const touchEndY = e.changedTouches[0].screenY;
+            const diffX = touchEndX - touchStartX;
+            const diffY = touchEndY - touchStartY;
+
+            if (Math.abs(diffX) > Math.abs(diffY)) {
+                if (Math.abs(diffX) > 30) { 
+                    if (diffX > 0 && dx === 0) { nextDx = 1; nextDy = 0; }
+                    else if (diffX < 0 && dx === 0) { nextDx = -1; nextDy = 0; }
+                }
+            } else {
+                if (Math.abs(diffY) > 30) {
+                    if (diffY > 0 && dy === 0) { nextDx = 0; nextDy = 1; }
+                    else if (diffY < 0 && dy === 0) { nextDx = 0; nextDy = -1; }
+                }
+            }
+        }, {passive: false});
+
+        // Initialize display
+        resetGame();
+        draw();
+
+    </script>
+</body>
+</html>
+
+
